@@ -1,0 +1,1233 @@
+
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>POS Abbigliamento Pro</title>
+    
+    <!-- Dexie.js per IndexedDB -->
+    <script src="https://cdn.jsdelivr.net/npm/dexie@3.2.4/dist/dexie.min.js"></script>
+    
+    <!-- jsPDF per generazione PDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    
+    <!-- QuaggaJS per lettura barcode -->
+    <script src="https://cdn.jsdelivr.net/npm/@ericblade/quagga2@1.7.8/dist/quagga.min.js"></script>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 10px;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+
+        .header {
+            background: white;
+            padding: 15px 25px;
+            border-radius: 12px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.2);
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .header h1 {
+            color: #667eea;
+            font-size: 24px;
+        }
+
+        .header-info {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .time-display {
+            font-size: 18px;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .btn-header {
+            padding: 10px 15px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+
+        .btn-report {
+            background: #f59e0b;
+            color: white;
+        }
+
+        .btn-barcode {
+            background: #8b5cf6;
+            color: white;
+        }
+
+        .btn-header:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        }
+
+        .main-layout {
+            display: grid;
+            grid-template-columns: 1fr 450px;
+            gap: 10px;
+        }
+
+        .left-panel {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.2);
+        }
+
+        .price-display {
+            background: #1f2937;
+            color: #10b981;
+            font-size: 48px;
+            font-weight: bold;
+            padding: 20px;
+            border-radius: 8px;
+            text-align: right;
+            margin-bottom: 15px;
+            font-family: 'Courier New', monospace;
+            min-height: 80px;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+        }
+
+        .discount-info {
+            background: #fef3c7;
+            padding: 10px;
+            border-radius: 6px;
+            margin-bottom: 15px;
+            font-size: 14px;
+            min-height: 60px;
+        }
+
+        .plu-section {
+            margin-bottom: 15px;
+        }
+
+        .plu-section h3 {
+            margin-bottom: 10px;
+            color: #374151;
+            font-size: 16px;
+        }
+
+        .plu-buttons {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 8px;
+        }
+
+        .plu-btn {
+            padding: 15px;
+            border: none;
+            border-radius: 8px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .plu-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .plu-btn:active {
+            transform: translateY(0);
+        }
+
+        .numpad-section h3 {
+            margin: 15px 0 10px 0;
+            color: #374151;
+            font-size: 16px;
+        }
+
+        .numpad {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+        }
+
+        .num-btn {
+            padding: 20px;
+            border: 2px solid #e5e7eb;
+            border-radius: 8px;
+            background: white;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+            color: #1f2937;
+        }
+
+        .num-btn:hover {
+            background: #f3f4f6;
+            border-color: #667eea;
+        }
+
+        .num-btn:active {
+            background: #e5e7eb;
+        }
+
+        .num-btn.zero {
+            grid-column: span 2;
+        }
+
+        .num-btn.clear {
+            background: #ef4444;
+            color: white;
+            font-size: 18px;
+        }
+
+        .num-btn.clear:hover {
+            background: #dc2626;
+        }
+
+        .num-btn.decimal, .num-btn.backspace {
+            background: #f59e0b;
+            color: white;
+            font-size: 20px;
+        }
+
+        .num-btn.decimal:hover, .num-btn.backspace:hover {
+            background: #d97706;
+        }
+
+        .right-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .discount-section {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.2);
+        }
+
+        .discount-section h3 {
+            margin-bottom: 15px;
+            color: #374151;
+            font-size: 16px;
+        }
+
+        .discount-buttons {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .discount-btn {
+            padding: 20px;
+            border: none;
+            border-radius: 8px;
+            font-size: 24px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+            color: white;
+        }
+
+        .discount-btn.d20 {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+        }
+
+        .discount-btn.d30 {
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+        }
+
+        .discount-btn.d50 {
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+        }
+
+        .discount-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 20px rgba(0,0,0,0.3);
+        }
+
+        .discount-btn:active {
+            transform: translateY(0);
+        }
+
+        .custom-discount {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            gap: 10px;
+        }
+
+        .custom-discount input {
+            padding: 12px;
+            border: 2px solid #e5e7eb;
+            border-radius: 8px;
+            font-size: 16px;
+        }
+
+        .custom-discount button {
+            padding: 12px 20px;
+            background: #6b7280;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .custom-discount button:hover {
+            background: #4b5563;
+        }
+
+        .cart-section {
+            flex: 1;
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.2);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .cart-section h3 {
+            margin-bottom: 15px;
+            color: #374151;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .cart-items {
+            flex: 1;
+            overflow-y: auto;
+            margin-bottom: 15px;
+            max-height: 250px;
+        }
+
+        .cart-item {
+            background: #f9fafb;
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 8px;
+            border-left: 4px solid #667eea;
+        }
+
+        .cart-item-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+
+        .cart-item-discounts {
+            font-size: 12px;
+            color: #ef4444;
+            margin-bottom: 5px;
+        }
+
+        .cart-item-prices {
+            display: flex;
+            justify-content: space-between;
+            font-size: 14px;
+        }
+
+        .original-price {
+            text-decoration: line-through;
+            color: #9ca3af;
+        }
+
+        .final-price {
+            color: #10b981;
+            font-weight: bold;
+            font-size: 16px;
+        }
+
+        .payment-section {
+            background: #e0e7ff;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+        }
+
+        .payment-section h4 {
+            margin-bottom: 10px;
+            color: #374151;
+        }
+
+        .payment-input {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        .payment-input input {
+            padding: 10px;
+            border: 2px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 16px;
+            font-weight: bold;
+        }
+
+        .payment-result {
+            background: white;
+            padding: 10px;
+            border-radius: 6px;
+            text-align: center;
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        .cart-total {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+        }
+
+        .cart-total-row {
+            display: flex;
+            justify-content: space-between;
+            font-size: 18px;
+            margin-bottom: 5px;
+        }
+
+        .cart-total-final {
+            font-size: 32px;
+            font-weight: bold;
+            text-align: right;
+            margin-top: 10px;
+            border-top: 2px solid rgba(255,255,255,0.3);
+            padding-top: 10px;
+        }
+
+        .action-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .btn {
+            padding: 15px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn-add {
+            background: #10b981;
+            color: white;
+        }
+
+        .btn-complete {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-clear {
+            background: #ef4444;
+            color: white;
+        }
+
+        .btn-print {
+            background: #8b5cf6;
+            color: white;
+        }
+
+        .empty-cart {
+            text-align: center;
+            padding: 40px;
+            color: #9ca3af;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .modal.show {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            border-radius: 12px;
+            padding: 30px;
+            max-width: 800px;
+            width: 100%;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .close-btn {
+            background: #ef4444;
+            color: white;
+            border: none;
+            padding: 5px 15px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        .close-btn:hover {
+            background: #dc2626;
+        }
+
+        #barcode-scanner {
+            width: 100%;
+            height: 300px;
+            border: 2px solid #667eea;
+            border-radius: 8px;
+            overflow: hidden;
+            background: #000;
+        }
+
+        .report-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+        }
+
+        .report-table th {
+            background: #667eea;
+            color: white;
+            padding: 12px;
+            text-align: left;
+        }
+
+        .report-table td {
+            padding: 10px;
+            border-bottom: 1px solid #e5e7eb;
+        }
+
+        .report-table tr:hover {
+            background: #f9fafb;
+        }
+
+        .stat-box {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 10px 0;
+        }
+
+        .stat-box h4 {
+            margin-bottom: 10px;
+            opacity: 0.9;
+        }
+
+        .stat-box .value {
+            font-size: 32px;
+            font-weight: bold;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .pulse {
+            animation: pulse 0.5s ease-in-out;
+        }
+
+        @media (max-width: 1200px) {
+            .main-layout {
+                grid-template-columns: 1fr;
+            }
+            
+            .plu-buttons {
+                grid-template-columns: repeat(3, 1fr);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🛍️ POS Abbigliamento Pro</h1>
+            <div class="header-info">
+                <div class="time-display" id="timeDisplay">00:00:00</div>
+                <button class="btn-header btn-barcode" onclick="showBarcodeScanner()">📷 Scanner Barcode</button>
+                <button class="btn-header btn-report" onclick="showReport()">📊 Report Giornaliero</button>
+            </div>
+        </div>
+
+        <div class="main-layout">
+            <div class="left-panel">
+                <div class="price-display" id="priceDisplay">0.00 €</div>
+                
+                <div class="discount-info" id="discountInfo">
+                    <strong>Sconti applicati:</strong> Nessuno<br>
+                    <strong>Prezzo originale:</strong> 0.00 €<br>
+                    <strong>Risparmio totale:</strong> 0.00 €
+                </div>
+
+                <div class="plu-section">
+                    <h3>📌 Prezzi Veloci (PLU)</h3>
+                    <div class="plu-buttons">
+                        <button class="plu-btn" onclick="setPLU(10)">10€</button>
+                        <button class="plu-btn" onclick="setPLU(20)">20€</button>
+                        <button class="plu-btn" onclick="setPLU(30)">30€</button>
+                        <button class="plu-btn" onclick="setPLU(40)">40€</button>
+                        <button class="plu-btn" onclick="setPLU(50)">50€</button>
+                        <button class="plu-btn" onclick="setPLU(100)">100€</button>
+                    </div>
+                </div>
+
+                <div class="numpad-section">
+                    <h3>⌨️ Inserisci Prezzo Manuale</h3>
+                    <div class="numpad">
+                        <button class="num-btn" onclick="addDigit('7')">7</button>
+                        <button class="num-btn" onclick="addDigit('8')">8</button>
+                        <button class="num-btn" onclick="addDigit('9')">9</button>
+                        <button class="num-btn" onclick="addDigit('4')">4</button>
+                        <button class="num-btn" onclick="addDigit('5')">5</button>
+                        <button class="num-btn" onclick="addDigit('6')">6</button>
+                        <button class="num-btn" onclick="addDigit('1')">1</button>
+                        <button class="num-btn" onclick="addDigit('2')">2</button>
+                        <button class="num-btn" onclick="addDigit('3')">3</button>
+                        <button class="num-btn zero" onclick="addDigit('0')">0</button>
+                        <button class="num-btn decimal" onclick="addDigit('.')">.</button>
+                        <button class="num-btn backspace" onclick="backspace()">⌫</button>
+                        <button class="num-btn clear" onclick="clearPrice()" style="grid-column: span 3;">CANCELLA</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="right-panel">
+                <div class="discount-section">
+                    <h3>🏷️ Applica Sconto</h3>
+                    <div class="discount-buttons">
+                        <button class="discount-btn d20" onclick="applyDiscount(20)">-20%</button>
+                        <button class="discount-btn d30" onclick="applyDiscount(30)">-30%</button>
+                        <button class="discount-btn d50" onclick="applyDiscount(50)">-50%</button>
+                    </div>
+                    <div class="custom-discount">
+                        <input type="number" id="customDiscountInput" placeholder="Sconto %" min="0" max="100">
+                        <button onclick="applyCustomDiscount()">Applica</button>
+                    </div>
+                </div>
+
+                <div class="cart-section">
+                    <h3>
+                        🛒 Carrello
+                        <span style="font-size: 14px; color: #6b7280;" id="cartCount">(0)</span>
+                    </h3>
+                    <div class="cart-items" id="cartItems">
+                        <div class="empty-cart">
+                            <div style="font-size: 48px;">🛍️</div>
+                            <p>Carrello vuoto</p>
+                        </div>
+                    </div>
+
+                    <div class="payment-section">
+                        <h4>💳 Calcolo Resto</h4>
+                        <div class="payment-input">
+                            <input type="number" id="paymentAmount" placeholder="Importo ricevuto" step="0.01">
+                            <button class="btn btn-complete" onclick="calculateChange()">Calcola</button>
+                        </div>
+                        <div class="payment-result" id="changeResult">Resto: -- €</div>
+                    </div>
+
+                    <div class="cart-total">
+                        <div class="cart-total-row">
+                            <span>Subtotale:</span>
+                            <span id="subtotalDisplay">0.00 €</span>
+                        </div>
+                        <div class="cart-total-row">
+                            <span>Risparmio:</span>
+                            <span id="savingsDisplay">0.00 €</span>
+                        </div>
+                        <div class="cart-total-final" id="totalDisplay">0.00 €</div>
+                    </div>
+
+                    <div class="action-buttons">
+                        <button class="btn btn-add" onclick="addToCart()">➕ Aggiungi</button>
+                        <button class="btn btn-clear" onclick="clearCart()">🗑️ Svuota</button>
+                        <button class="btn btn-print" onclick="printReceipt()">🖨️ PDF</button>
+                        <button class="btn btn-complete" onclick="completeTransaction()">💰 Completa</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="barcodeModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>📷 Scansiona Codice a Barre</h3>
+                <button class="close-btn" onclick="closeBarcodeScanner()">✕</button>
+            </div>
+            <div id="barcode-scanner"></div>
+            <p style="margin-top: 15px; text-align: center; color: #6b7280;">
+                Inquadra il codice a barre dell'articolo
+            </p>
+        </div>
+    </div>
+
+    <div id="reportModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>📊 Report Giornaliero</h3>
+                <button class="close-btn" onclick="closeReport()">✕</button>
+            </div>
+            <div id="reportContent"></div>
+        </div>
+    </div>
+
+    <script>
+        // IndexedDB
+        const db = new Dexie('POSAbbigliamentoDB');
+        db.version(1).stores({
+            sales: '++id, date, total, items, timestamp',
+            products: '++id, barcode, name, price'
+        });
+
+        let currentPrice = 0;
+        let originalPrice = 0;
+        let appliedDiscounts = [];
+        let cart = [];
+        let itemCounter = 1;
+
+        // Clock
+        function updateClock() {
+            document.getElementById('timeDisplay').textContent = 
+                new Date().toLocaleTimeString('it-IT');
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        // NUMPAD - CORRETTO
+        function addDigit(digit) {
+            const display = document.getElementById('priceDisplay');
+            let value = display.textContent.replace(' €', '').trim();
+            
+            if (value === '0.00') {
+                value = '';
+            }
+            
+            if (digit === '.' && value.includes('.')) {
+                return;
+            }
+            
+            if (value.includes('.')) {
+                const parts = value.split('.');
+                if (parts[1] && parts[1].length >= 2) {
+                    return;
+                }
+            }
+            
+            value += digit;
+            display.textContent = value + ' €';
+            
+            currentPrice = parseFloat(value) || 0;
+            originalPrice = currentPrice;
+            appliedDiscounts = [];
+            updateDiscountInfo();
+        }
+
+        function backspace() {
+            const display = document.getElementById('priceDisplay');
+            let value = display.textContent.replace(' €', '').trim();
+            value = value.slice(0, -1);
+            
+            if (value === '' || value === '.') {
+                value = '0.00';
+            }
+            
+            display.textContent = value + ' €';
+            currentPrice = parseFloat(value) || 0;
+            originalPrice = currentPrice;
+            appliedDiscounts = [];
+            updateDiscountInfo();
+        }
+
+        function clearPrice() {
+            document.getElementById('priceDisplay').textContent = '0.00 €';
+            currentPrice = 0;
+            originalPrice = 0;
+            appliedDiscounts = [];
+            updateDiscountInfo();
+        }
+
+        function setPLU(price) {
+            currentPrice = price;
+            originalPrice = price;
+            appliedDiscounts = [];
+            document.getElementById('priceDisplay').textContent = price.toFixed(2) + ' €';
+            updateDiscountInfo();
+            
+            const display = document.getElementById('priceDisplay');
+            display.classList.add('pulse');
+            setTimeout(() => display.classList.remove('pulse'), 500);
+        }
+
+        function updateDiscountInfo() {
+            const totalSavings = originalPrice - currentPrice;
+            let discountText = appliedDiscounts.length === 0 ? 'Nessuno' : 
+                appliedDiscounts.map((d, i) => `Sconto ${i+1}: -${d.percentage}% (${d.amount.toFixed(2)}€)`).join('<br>');
+
+            document.getElementById('discountInfo').innerHTML = `
+                <strong>Sconti applicati:</strong> ${discountText}<br>
+                <strong>Prezzo originale:</strong> ${originalPrice.toFixed(2)} €<br>
+                <strong>Risparmio totale:</strong> <span style="color: #10b981; font-weight: bold;">${totalSavings.toFixed(2)} €</span>
+            `;
+        }
+
+        // Discounts
+        function applyDiscount(percentage) {
+            if (currentPrice === 0) {
+                alert('⚠️ Inserisci prima un prezzo!');
+                return;
+            }
+
+            const discountAmount = currentPrice * (percentage / 100);
+            currentPrice = currentPrice - discountAmount;
+            appliedDiscounts.push({ percentage, amount: discountAmount });
+            
+            document.getElementById('priceDisplay').textContent = currentPrice.toFixed(2) + ' €';
+            updateDiscountInfo();
+        }
+
+        function applyCustomDiscount() {
+            const input = document.getElementById('customDiscountInput');
+            const percentage = parseFloat(input.value);
+            
+            if (isNaN(percentage) || percentage <= 0 || percentage > 100) {
+                alert('⚠️ Inserisci uno sconto valido (1-100%)');
+                return;
+            }
+
+            if (currentPrice === 0) {
+                alert('⚠️ Inserisci prima un prezzo!');
+                return;
+            }
+
+            const discountAmount = currentPrice * (percentage / 100);
+            currentPrice = currentPrice - discountAmount;
+            appliedDiscounts.push({ percentage, amount: discountAmount });
+            
+            document.getElementById('priceDisplay').textContent = currentPrice.toFixed(2) + ' €';
+            updateDiscountInfo();
+            input.value = '';
+        }
+
+        // Cart
+        function addToCart() {
+            if (currentPrice === 0) {
+                alert('⚠️ Inserisci un prezzo!');
+                return;
+            }
+
+            const item = {
+                id: itemCounter++,
+                name: `Articolo #${cart.length + 1}`,
+                originalPrice: originalPrice,
+                finalPrice: currentPrice,
+                discounts: [...appliedDiscounts],
+                savings: originalPrice - currentPrice
+            };
+
+            cart.push(item);
+            
+            currentPrice = 0;
+            originalPrice = 0;
+            appliedDiscounts = [];
+            document.getElementById('priceDisplay').textContent = '0.00 €';
+            updateDiscountInfo();
+            renderCart();
+        }
+
+        function removeFromCart(id) {
+            cart = cart.filter(item => item.id !== id);
+            renderCart();
+        }
+
+        function clearCart() {
+            if (cart.length === 0) return;
+            if (confirm('🗑️ Svuotare il carrello?')) {
+                cart = [];
+                renderCart();
+            }
+        }
+
+        function renderCart() {
+            const container = document.getElementById('cartItems');
+            document.getElementById('cartCount').textContent = `(${cart.length})`;
+
+            if (cart.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-cart">
+                        <div style="font-size: 48px;">🛍️</div>
+                        <p>Carrello vuoto</p>
+                    </div>
+                `;
+                document.getElementById('subtotalDisplay').textContent = '0.00 €';
+                document.getElementById('savingsDisplay').textContent = '0.00 €';
+                document.getElementById('totalDisplay').textContent = '0.00 €';
+                document.getElementById('changeResult').textContent = 'Resto: -- €';
+                return;
+            }
+
+            container.innerHTML = cart.map(item => `
+                <div class="cart-item">
+                    <div class="cart-item-header">
+                        <span>${item.name}</span>
+                        <button onclick="removeFromCart(${item.id})" 
+                                style="background: #ef4444; color: white; border: none; padding: 4px 10px; border-radius: 4px; cursor: pointer; font-size: 14px;">
+                            ✕
+                        </button>
+                    </div>
+                    ${item.discounts.length > 0 ? `
+                        <div class="cart-item-discounts">
+                            ${item.discounts.map(d => `-${d.percentage}%`).join(' + ')}
+                        </div>
+                    ` : ''}
+                    <div class="cart-item-prices">
+                        <span class="original-price">${item.originalPrice.toFixed(2)} €</span>
+                        <span class="final-price">${item.finalPrice.toFixed(2)} €</span>
+                    </div>
+                </div>
+            `).join('');
+
+            const subtotal = cart.reduce((sum, item) => sum + item.originalPrice, 0);
+            const total = cart.reduce((sum, item) => sum + item.finalPrice, 0);
+            const savings = subtotal - total;
+
+            document.getElementById('subtotalDisplay').textContent = subtotal.toFixed(2) + ' €';
+            document.getElementById('savingsDisplay').textContent = savings.toFixed(2) + ' €';
+            document.getElementById('totalDisplay').textContent = total.toFixed(2) + ' €';
+        }
+
+        // Payment
+        function calculateChange() {
+            const total = cart.reduce((sum, item) => sum + item.finalPrice, 0);
+            const payment = parseFloat(document.getElementById('paymentAmount').value);
+
+            if (isNaN(payment) || payment < total) {
+                document.getElementById('changeResult').innerHTML = 
+                    '<span style="color: #ef4444;">Importo insufficiente!</span>';
+                return;
+            }
+
+            const change = payment - total;
+            document.getElementById('changeResult').innerHTML = 
+                `<span style="color: #10b981; font-size: 22px;">Resto: ${change.toFixed(2)} €</span>`;
+        }
+
+        // Complete Transaction
+        async function completeTransaction() {
+            if (cart.length === 0) {
+                alert('⚠️ Carrello vuoto!');
+                return;
+            }
+
+            const total = cart.reduce((sum, item) => sum + item.finalPrice, 0);
+            
+            if (!confirm(`💰 Totale: ${total.toFixed(2)} €\n\nConfermi?`)) {
+                return;
+            }
+
+            try {
+                await db.sales.add({
+                    date: new Date().toLocaleDateString('it-IT'),
+                    timestamp: new Date().toISOString(),
+                    total: total,
+                    savings: cart.reduce((sum, item) => sum + item.savings, 0),
+                    items: cart.length,
+                    details: cart
+                });
+
+                alert('✅ Vendita completata e salvata!');
+                cart = [];
+                document.getElementById('paymentAmount').value = '';
+                renderCart();
+            } catch (error) {
+                console.error(error);
+                alert('⚠️ Errore salvataggio');
+            }
+        }
+
+        // PDF Receipt
+        function printReceipt() {
+            if (cart.length === 0) {
+                alert('⚠️ Carrello vuoto!');
+                return;
+            }
+
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+
+            const total = cart.reduce((sum, item) => sum + item.finalPrice, 0);
+            const savings = cart.reduce((sum, item) => sum + item.savings, 0);
+
+            doc.setFontSize(20);
+            doc.text('SCONTRINO VENDITA', 105, 20, { align: 'center' });
+            doc.setFontSize(12);
+            doc.text('POS Abbigliamento Pro', 105, 30, { align: 'center' });
+            doc.text(new Date().toLocaleString('it-IT'), 105, 38, { align: 'center' });
+            doc.line(20, 42, 190, 42);
+
+            let yPos = 50;
+            doc.setFontSize(10);
+            
+            cart.forEach((item, index) => {
+                doc.text(`${index + 1}. ${item.name}`, 20, yPos);
+                doc.text(`${item.originalPrice.toFixed(2)} €`, 140, yPos);
+                
+                if (item.discounts.length > 0) {
+                    yPos += 5;
+                    doc.setTextColor(200, 0, 0);
+                    doc.text(`   Sconti: ${item.discounts.map(d => `-${d.percentage}%`).join(' + ')}`, 25, yPos);
+                    doc.setTextColor(0, 0, 0);
+                }
+                
+                yPos += 5;
+                doc.setFont(undefined, 'bold');
+                doc.text(`Finale: ${item.finalPrice.toFixed(2)} €`, 25, yPos);
+                doc.setFont(undefined, 'normal');
+                yPos += 10;
+            });
+
+            doc.line(20, yPos, 190, yPos);
+            yPos += 10;
+            doc.text(`Subtotale:`, 20, yPos);
+            doc.text(`${cart.reduce((s, i) => s + i.originalPrice, 0).toFixed(2)} €`, 140, yPos);
+            yPos += 7;
+            doc.setTextColor(0, 150, 0);
+            doc.text(`Risparmio:`, 20, yPos);
+            doc.text(`${savings.toFixed(2)} €`, 140, yPos);
+            doc.setTextColor(0, 0, 0);
+            yPos += 10;
+            doc.setFontSize(16);
+            doc.setFont(undefined, 'bold');
+            doc.text(`TOTALE:`, 20, yPos);
+            doc.text(`${total.toFixed(2)} €`, 140, yPos);
+
+            doc.setFontSize(10);
+            doc.setFont(undefined, 'normal');
+            doc.text('Grazie! 🛍️', 105, 280, { align: 'center' });
+
+            doc.save(`scontrino_${Date.now()}.pdf`);
+        }
+
+        // Barcode Scanner
+        let scannerActive = false;
+
+        function showBarcodeScanner() {
+            document.getElementById('barcodeModal').classList.add('show');
+            startBarcodeScanner();
+        }
+
+        function closeBarcodeScanner() {
+            document.getElementById('barcodeModal').classList.remove('show');
+            stopBarcodeScanner();
+        }
+
+        function startBarcodeScanner() {
+            if (scannerActive) return;
+
+            Quagga.init({
+                inputStream: {
+                    type: "LiveStream",
+                    target: document.querySelector('#barcode-scanner'),
+                    constraints: { facingMode: "environment" }
+                },
+                decoder: {
+                    readers: ["ean_reader", "code_128_reader"]
+                }
+            }, function(err) {
+                if (err) {
+                    console.error(err);
+                    alert('❌ Errore fotocamera');
+                    return;
+                }
+                Quagga.start();
+                scannerActive = true;
+            });
+
+            Quagga.onDetected(async function(result) {
+                const barcode = result.codeResult.code;
+                
+                const product = await db.products.where('barcode').equals(barcode).first();
+                
+                if (product) {
+                    currentPrice = product.price;
+                    originalPrice = product.price;
+                    appliedDiscounts = [];
+                    document.getElementById('priceDisplay').textContent = product.price.toFixed(2) + ' €';
+                    updateDiscountInfo();
+                    alert(`✅ ${product.name}\n${product.price}€`);
+                } else {
+                    const demoPrice = [10, 20, 30, 40, 50][Math.floor(Math.random() * 5)];
+                    currentPrice = demoPrice;
+                    originalPrice = demoPrice;
+                    appliedDiscounts = [];
+                    document.getElementById('priceDisplay').textContent = demoPrice.toFixed(2) + ' €';
+                    updateDiscountInfo();
+                    alert(`📦 Barcode: ${barcode}\nPrezzo: ${demoPrice}€`);
+                }
+                
+                closeBarcodeScanner();
+            });
+        }
+
+        function stopBarcodeScanner() {
+            if (scannerActive) {
+                Quagga.stop();
+                scannerActive = false;
+            }
+        }
+
+        // Report
+        async function showReport() {
+            document.getElementById('reportModal').classList.add('show');
+            
+            const today = new Date().toLocaleDateString('it-IT');
+            const sales = await db.sales.where('date').equals(today).toArray();
+            
+            if (sales.length === 0) {
+                document.getElementById('reportContent').innerHTML = `
+                    <div class="empty-cart">
+                        <div style="font-size: 48px;">📊</div>
+                        <p>Nessuna vendita oggi</p>
+                    </div>
+                `;
+                return;
+            }
+
+            const totalSales = sales.reduce((sum, s) => sum + s.total, 0);
+            const totalSavings = sales.reduce((sum, s) => sum + s.savings, 0);
+            const totalItems = sales.reduce((sum, s) => sum + s.items, 0);
+
+            document.getElementById('reportContent').innerHTML = `
+                <h3>📅 Report del ${today}</h3>
+                
+                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; margin: 20px 0;">
+                    <div class="stat-box">
+                        <h4>Vendite</h4>
+                        <div class="value">${sales.length}</div>
+                    </div>
+                    <div class="stat-box">
+                        <h4>Articoli</h4>
+                        <div class="value">${totalItems}</div>
+                    </div>
+                    <div class="stat-box">
+                        <h4>Incasso</h4>
+                        <div class="value">${totalSales.toFixed(2)} €</div>
+                    </div>
+                </div>
+
+                <div class="stat-box">
+                    <h4>💚 Sconti Totali</h4>
+                    <div class="value">${totalSavings.toFixed(2)} €</div>
+                </div>
+
+                <h4 style="margin: 20px 0 10px 0;">📋 Dettaglio</h4>
+                <table class="report-table">
+                    <thead>
+                        <tr>
+                            <th>Ora</th>
+                            <th>Articoli</th>
+                            <th>Totale</th>
+                            <th>Sconti</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${sales.map(sale => `
+                            <tr>
+                                <td>${new Date(sale.timestamp).toLocaleTimeString('it-IT')}</td>
+                                <td>${sale.items}</td>
+                                <td><strong>${sale.total.toFixed(2)} €</strong></td>
+                                <td style="color: #10b981;">${sale.savings.toFixed(2)} €</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+        }
+
+        function closeReport() {
+            document.getElementById('reportModal').classList.remove('show');
+        }
+
+        // Seed Demo Products
+        async function seedDemoProducts() {
+            const count = await db.products.count();
+            if (count === 0) {
+                await db.products.bulkAdd([
+                    { barcode: '8001234567890', name: 'T-Shirt Basic', price: 19.90 },
+                    { barcode: '8001234567891', name: 'Jeans Slim', price: 49.90 },
+                    { barcode: '8001234567892', name: 'Giacca Denim', price: 79.90 },
+                    { barcode: '8001234567893', name: 'Scarpe Sport', price: 89.90 },
+                    { barcode: '8001234567894', name: 'Cappello', price: 15.90 }
+                ]);
+            }
+        }
+
+        // Init
+        updateDiscountInfo();
+        renderCart();
+        seedDemoProducts();
+    </script>
+</body>
+</html>
